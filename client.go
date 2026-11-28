@@ -214,16 +214,24 @@ func (c *Client) onDisconnected(fromError, recovering bool) {
 	}
 }
 
-// onCommandError signs out and notifies subscribers when a command reports an
-// authentication failure, so stale credentials are cleared.
+// onCommandError reacts to a command failing for want of a signed-in user.
+// A music service answers "User not logged in" for its own session too (a
+// SoundCloud search while the HEOS account is signed in), so the account is
+// checked rather than assumed gone: signing out on such an error signed the
+// whole device out of HEOS. Only when the device confirms it is signed out
+// are the stored credentials dropped and subscribers told.
 func (c *Client) onCommandError(err *CommandFailedError) {
 	if !errors.Is(err, ErrAuthenticationFailure) {
 		return
 	}
-	if err.Command == cmdSignIn || err.Command == cmdSignOut {
+	switch err.Command {
+	case cmdSignIn, cmdSignOut, cmdAccountCheck:
 		return
 	}
-	_ = c.SignOut(context.Background())
+	if _, signedIn, checkErr := c.CheckAccount(context.Background()); checkErr != nil || signedIn {
+		return
+	}
+	c.setCredentials(nil)
 	c.emit(UserCredentialsInvalidEvent{})
 }
 

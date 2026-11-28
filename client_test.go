@@ -150,12 +150,36 @@ func TestSignInFailure(t *testing.T) {
 	}
 }
 
-func TestAuthErrorTriggersAutoSignOut(t *testing.T) {
+// A service answering "User not logged in" for its own session says nothing
+// about the HEOS account: the device must stay signed in.
+func TestAServiceAuthErrorKeepsTheAccountSignedIn(t *testing.T) {
 	t.Parallel()
 	d := heostest.StartDevice(t)
 	d.Register("browse/browse", nil, "browse.browse_fail_user_not_logged_in")
-	d.Register("system/sign_out", nil, "system.sign_out")
+	signOut := d.Register("system/sign_out", nil, "system.sign_out")
 	c := connectClient(t, d)
+
+	_, err := c.Browse(context.Background(), goheos.MusicSourceSoundcloud)
+	if !errors.Is(err, goheos.ErrAuthenticationFailure) {
+		t.Fatalf("err = %v, want authentication failure", err)
+	}
+	if signOut.CallCount() != 0 {
+		t.Error("signed the HEOS account out over a service's own session")
+	}
+	if !c.IsSignedIn() {
+		t.Error("the account still signed in on the device is reported signed out")
+	}
+}
+
+// When the device confirms the account is signed out, the stored
+// credentials go and subscribers are told, still without a sign_out.
+func TestAnAuthErrorWithTheAccountSignedOutEmitsInvalid(t *testing.T) {
+	t.Parallel()
+	d := heostest.StartDevice(t)
+	d.Register("browse/browse", nil, "browse.browse_fail_user_not_logged_in")
+	signOut := d.Register("system/sign_out", nil, "system.sign_out")
+	c := connectClient(t, d)
+	d.RegisterReplace("system/check_account", nil, "system.check_account_logged_out")
 	events, cancel := c.Subscribe()
 	t.Cleanup(cancel)
 
@@ -164,7 +188,12 @@ func TestAuthErrorTriggersAutoSignOut(t *testing.T) {
 		t.Fatalf("err = %v, want authentication failure", err)
 	}
 	waitFor[goheos.UserCredentialsInvalidEvent](t, events)
-	d.AssertCommandCalled(t, "system/sign_out", nil)
+	if signOut.CallCount() != 0 {
+		t.Error("sent a sign_out the device did not need")
+	}
+	if c.IsSignedIn() {
+		t.Error("still reported signed in")
+	}
 }
 
 func TestCheckAccountLoggedOut(t *testing.T) {
