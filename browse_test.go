@@ -117,11 +117,11 @@ func TestBrowseWithContainerAndRange(t *testing.T) {
 	t.Parallel()
 	d := heostest.StartDevice(t)
 	d.Register("browse/browse",
-		map[string]string{"sid": "10", "cid": "My Music", "range": "0,13"}, "browse.browse_album")
+		map[string]string{"sid": "10", "cid": "LIBALBUM-134788273", "range": "0,13"}, "browse.browse_album")
 	c := connectClient(t, d)
 
 	result, err := c.Browse(context.Background(), 10,
-		goheos.WithContainer("My Music"), goheos.WithRange(0, 13))
+		goheos.WithContainer("LIBALBUM-134788273"), goheos.WithRange(0, 13))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,15 +225,15 @@ func TestAddToQueueVariants(t *testing.T) {
 	ctx := context.Background()
 
 	d.Register("browse/add_to_queue",
-		map[string]string{"pid": "1", "sid": "10", "cid": "container", "aid": "3"},
+		map[string]string{"pid": "1", "sid": "1025", "cid": "123", "aid": "3"},
 		"browse.add_to_queue_container")
-	if err := c.AddToQueue(ctx, 1, 10, "container", "", goheos.AddCriteriaAddToEnd); err != nil {
+	if err := c.AddToQueue(ctx, 1, 1025, "123", "", goheos.AddCriteriaAddToEnd); err != nil {
 		t.Fatal(err)
 	}
 	d.RegisterReplace("browse/add_to_queue",
-		map[string]string{"pid": "1", "sid": "10", "cid": "container", "mid": "track", "aid": "1"},
+		map[string]string{"pid": "1", "sid": "5", "cid": "123", "mid": "456", "aid": "1"},
 		"browse.add_to_queue_track")
-	if err := c.AddToQueue(ctx, 1, 10, "container", "track", goheos.AddCriteriaPlayNow); err != nil {
+	if err := c.AddToQueue(ctx, 1, 5, "123", "456", goheos.AddCriteriaPlayNow); err != nil {
 		t.Fatal(err)
 	}
 	// add_search_to_queue builds the container id from the search string.
@@ -268,7 +268,7 @@ func TestPlayMediaDispatch(t *testing.T) {
 	d.Register("browse/play_stream", nil, "browse.play_stream_station")
 	station := &goheos.MediaItem{
 		SourceID: goheos.MusicSourcePandora, Type: goheos.MediaTypeStation,
-		Name: "Station", Playable: true, MediaID: "12345", ContainerID: "A",
+		Name: "Station", Playable: true, MediaID: "3853208159976579343", ContainerID: "A-Z",
 	}
 	if err := c.PlayMedia(ctx, 1, station, goheos.AddCriteriaPlayNow); err != nil {
 		t.Fatal(err)
@@ -278,7 +278,7 @@ func TestPlayMediaDispatch(t *testing.T) {
 	// A song dispatches to add_to_queue.
 	d.Register("browse/add_to_queue", nil, "browse.add_to_queue_track")
 	song := &goheos.MediaItem{
-		SourceID: 10, Type: goheos.MediaTypeSong,
+		SourceID: 5, Type: goheos.MediaTypeSong,
 		Name: "Song", Playable: true, MediaID: "456", ContainerID: "123",
 	}
 	if err := c.PlayMedia(ctx, 1, song, goheos.AddCriteriaPlayNow); err != nil {
@@ -320,8 +320,8 @@ func TestPlaylistOperations(t *testing.T) {
 		t.Errorf("empty name: err = %v", err)
 	}
 	d.Register("browse/delete_playlist",
-		map[string]string{"sid": "1025", "cid": "171566"}, "browse.delete_playlist")
-	if err := c.DeletePlaylist(ctx, 1025, "171566"); err != nil {
+		map[string]string{"sid": "1025", "cid": "763965"}, "browse.delete_playlist")
+	if err := c.DeletePlaylist(ctx, 1025, "763965"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -332,7 +332,7 @@ func TestRetrieveMetadata(t *testing.T) {
 	d.Register("browse/retrieve_metadata", nil, "browse.retrieve_metadata")
 	c := connectClient(t, d)
 
-	result, err := c.RetrieveMetadata(context.Background(), 2, "album-id")
+	result, err := c.RetrieveMetadata(context.Background(), 6, "123456")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,8 +385,8 @@ func TestSetServiceOptionCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.RegisterReplace("browse/set_service_option",
-		map[string]string{"option": "20", "mid": "123"}, "browse.set_service_option_remove_favorite")
-	if err := c.SetServiceOption(ctx, goheos.ServiceOptionRemoveFromFavorites, goheos.OptionMediaID("123")); err != nil {
+		map[string]string{"option": "20", "mid": "4277097921440801039"}, "browse.set_service_option_remove_favorite")
+	if err := c.SetServiceOption(ctx, goheos.ServiceOptionRemoveFromFavorites, goheos.OptionMediaID("4277097921440801039")); err != nil {
 		t.Fatal(err)
 	}
 	d.RegisterReplace("browse/set_service_option",
@@ -396,11 +396,11 @@ func TestSetServiceOptionCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.RegisterReplace("browse/set_service_option",
-		map[string]string{"option": "13", "sid": "1", "name": "Tangerine Rays", "scid": "0", "range": "0,14"},
+		map[string]string{"option": "13", "sid": "1", "name": "Tangerine Rays", "scid": "1234", "range": "0,14"},
 		"browse.set_service_option_new_station")
 	if err := c.SetServiceOption(ctx, goheos.ServiceOptionCreateNewStationBySearchCriteria,
 		goheos.OptionSourceID(1), goheos.OptionName("Tangerine Rays"),
-		goheos.OptionCriteriaID(0), goheos.OptionRange(0, 14)); err != nil {
+		goheos.OptionCriteriaID(1234), goheos.OptionRange(0, 14)); err != nil {
 		t.Fatal(err)
 	}
 }
