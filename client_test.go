@@ -331,6 +331,29 @@ func TestLateResponseIsNotHandedToTheNextCaller(t *testing.T) {
 	}
 }
 
+// The device answers out of order and echoes no sequence id: a search
+// given up on while typing must not answer the next, longer search.
+func TestLateSearchResultIsNotHandedToTheNextSearch(t *testing.T) {
+	t.Parallel()
+	d := heostest.StartDevice(t)
+	d.Register("browse/search", map[string]string{"sid": "10", "scid": "3", "search": "daf"}, "browse.search_daf").WithDelay(300 * time.Millisecond)
+	d.Register("browse/search", map[string]string{"sid": "10", "scid": "3", "search": "Tangerine Rays"}, "browse.search")
+	c := connectClient(t, d)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := c.Search(ctx, 10, "daf", 3); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want deadline exceeded", err)
+	}
+	result, err := c.Search(context.Background(), 10, "Tangerine Rays", 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Search != "Tangerine Rays" || result.Items[0].Name != "Tangerine Rays" {
+		t.Fatalf("got the results for %q (%q first), want Tangerine Rays", result.Search, result.Items[0].Name)
+	}
+}
+
 // Subscriptions close once nothing will reconnect: when reconnect runs out
 // of attempts, and when failover has no other host to try.
 func TestSubscriptionsCloseWhenRecoveryEnds(t *testing.T) {

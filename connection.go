@@ -24,19 +24,35 @@ type pendingCommand struct {
 	resp    chan *message // buffered(1)
 }
 
-// matches reports whether m answers this command. Responses carry no
-// sequence id, so besides the name the player or group id is compared: a
-// late reply to a timed-out get_volume for one player must not answer the
-// next get_volume for another.
+// identifyingParams say what a command is about. Responses carry no sequence
+// id and the device answers out of order, so the name alone cannot tell a
+// late reply to a timed-out get_volume for one player, or to a search given
+// up on, from the reply to the next one. Values the device may echo back in
+// another form are left out: url goes unquoted, so its own & splits it.
+var identifyingParams = []string{
+	attrPlayerID, attrGroupID, attrSourceID, attrContainerID, attrMediaID,
+	attrSearchCriteriaID, attrSearch,
+}
+
+// matches reports whether m answers this command: same name, and every
+// identifying parameter the response echoes is the one sent.
 func (p *pendingCommand) matches(m *message) bool {
 	if p.command != m.command {
 		return false
 	}
-	for _, key := range []string{attrPlayerID, attrGroupID} {
+	for _, key := range identifyingParams {
 		want, sent := p.params[key]
 		got, echoed := m.message[key]
+		if !sent || !echoed {
+			continue
+		}
 		// A list (group/set_group?pid=1,2,3) is not an id to compare.
-		if sent && echoed && !strings.Contains(want, ",") && want != got {
+		if key != attrSearch && strings.Contains(want, ",") {
+			continue
+		}
+		// The device echoes the value exactly as written on the wire, so it
+		// is compared after the same quoting and parsing.
+		if unescape(quoteReplacer.Replace(want)) != got {
 			return false
 		}
 	}
